@@ -37,18 +37,15 @@ final class AuthService
     ): TokenResponse {
         $this->clientId = $clientId;
 
-        $body = [
-            'grant_type' => 'sso',
-            'provider' => $provider->value,
+        // The server requires app_target. Default to mobile: external clients get
+        // their code via the mobile target, since the web app redeems web codes itself.
+        $response = $this->httpClient->postUnauthenticated('auth_token', [
+            'grant_type' => 'sso_auth_code',
+            'provider_name' => $provider->value,
             'auth_code' => $authCode,
             'client_id' => $clientId,
-        ];
-
-        if ($appTarget !== null) {
-            $body['app_target'] = $appTarget->value;
-        }
-
-        $response = $this->httpClient->postUnauthenticated('auth_token', $body);
+            'app_target' => ($appTarget ?? SSOAppTarget::Mobile)->value,
+        ]);
 
         return TokenResponse::fromArray($response->json());
     }

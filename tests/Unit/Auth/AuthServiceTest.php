@@ -82,7 +82,7 @@ final class AuthServiceTest extends TestCase
     }
 
     #[Test]
-    public function loginSSOWithoutAppTarget(): void
+    public function loginSSODefaultsAppTargetToMobile(): void
     {
         $service = $this->createService([new GuzzleResponse(200, [], $this->tokenBody())]);
 
@@ -91,10 +91,12 @@ final class AuthServiceTest extends TestCase
         $this->assertSame('at-123', $token->accessToken);
 
         $body = json_decode((string) $this->history[0]['request']->getBody(), true);
-        $this->assertSame('sso', $body['grant_type']);
-        $this->assertSame('azure-open-id-connect', $body['provider']);
+        $this->assertSame('sso_auth_code', $body['grant_type']);
+        $this->assertSame('azure-open-id-connect', $body['provider_name']);
+        $this->assertArrayNotHasKey('provider', $body);
         $this->assertSame('code-abc', $body['auth_code']);
-        $this->assertArrayNotHasKey('app_target', $body);
+        $this->assertSame('cid', $body['client_id']);
+        $this->assertSame('mobile', $body['app_target']);
     }
 
     #[Test]
@@ -102,10 +104,12 @@ final class AuthServiceTest extends TestCase
     {
         $service = $this->createService([new GuzzleResponse(200, [], $this->tokenBody())]);
 
-        $service->loginSSO(SSOProviderName::GoogleOpenIdConnect, 'code-xyz', 'cid', SSOAppTarget::Mobile);
+        $service->loginSSO(SSOProviderName::GoogleOpenIdConnect, 'code-xyz', 'cid', SSOAppTarget::Web);
 
         $body = json_decode((string) $this->history[0]['request']->getBody(), true);
-        $this->assertSame('mobile', $body['app_target']);
+        $this->assertSame('sso_auth_code', $body['grant_type']);
+        $this->assertSame('google-open-id-connect', $body['provider_name']);
+        $this->assertSame('web', $body['app_target']);
     }
 
     #[Test]
