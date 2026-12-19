@@ -36,6 +36,7 @@ use Seventhings\Models\RentalCaseRenter;
 use Seventhings\Models\RentalCaseResponse;
 use Seventhings\Models\TaskReference;
 use Seventhings\Models\TaskResponse;
+use Seventhings\Models\UpdateRentalCaseRequest;
 use Seventhings\Models\UpdateTaskRequest;
 use Seventhings\Models\UserListOptions;
 use Seventhings\Objects\ObjectsService;
@@ -556,6 +557,27 @@ final class ApiV21728Test extends TestCase
         $data = $this->rentalRequest(['tags' => ['vip'], 'notify' => false])->toArray();
         $this->assertSame(['vip'], $data['tags']);
         $this->assertFalse($data['notify']);
+    }
+
+    #[Test]
+    public function updateRentalRequestTagsAndNotifyOmittedWhenNull(): void
+    {
+        $args = [
+            'title' => 'E', 'issueDate' => '2026-12-20', 'dueDate' => '2026-12-21', 'comment' => '',
+            'responsibleUserUuid' => 'u1', 'renter' => new RentalCaseRenter(RenterType::Plain, 'Ann'),
+            'references' => [], 'attachments' => [],
+        ];
+
+        $data = (new UpdateRentalCaseRequest(...$args))->toArray();
+        $this->assertArrayNotHasKey('tags', $data);
+        $this->assertArrayNotHasKey('notify', $data);
+
+        $cleared = (new UpdateRentalCaseRequest(...$args, tags: [], notify: false))->toArray();
+        $this->assertSame([], $cleared['tags']);
+        $this->assertFalse($cleared['notify']);
+        $this->assertStringContainsString('"tags":[]', json_encode($cleared));
+
+        $this->assertSame(['vip'], (new UpdateRentalCaseRequest(...$args, tags: ['vip']))->toArray()['tags']);
     }
 
     #[Test]

@@ -410,6 +410,8 @@ $result->skippedObjectUuids; // string[]
 ```
 
 `RentalCaseResponse` exposes `tags` and `notify`.
+`UpdateRentalCaseRequest` takes the same optional `tags` and `notify`: `null`
+omits them (the stored tags are kept) and `tags: []` removes all tags.
 
 A renter is required by the SDK types: although the API description marks it
 optional, the current server fails when it is omitted. On update, leaving
