@@ -34,6 +34,7 @@ Logs in with the provided credentials and prints the user ID and a truncated acc
 - Lists the first page of objects (max 5)
 - Creates a new object, then patches its name
 - Looks up the object by barcode and reads its paginated history
+- Writes, resolves, lists and deletes an object comment, reads paged history and categories (skipped when the instance does not serve them yet)
 - Lists PDF templates and renders a report when a template is available (prints the byte count)
 - Archives and unarchives the object
 - Deletes the object and confirms a 404 response
@@ -57,6 +58,7 @@ These two calls demonstrate how to use `ListOptions` with `Sort` and `Filters`.
 - Looks up the current user's UUID
 - Creates a temporary object to use as a task reference
 - Creates a task with a deadline, assignee, reference, and reminder
+- Reads a page of the paged task list (skipped when the instance does not serve it yet)
 - Closes the task, reads its history, deletes it, and confirms a 404
 - Cleans up the reference object
 

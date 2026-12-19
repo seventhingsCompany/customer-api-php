@@ -121,6 +121,32 @@ $client->objects->addFiles($uuid, [new FileAttachment('documents', $fileUuid)]);
 $client->objects->removeFiles($uuid, [new FileAttachment('documents', $fileUuid)]);
 ```
 
+#### Comments, paged history, categories
+
+```php
+use Seventhings\Models\HistoryListOptions;
+use Seventhings\Models\ObjectCommentInput;
+use Seventhings\Models\PageOptions;
+
+// Comments (API v0.21728)
+$page = $client->objects->listComments($uuid, new PageOptions(page: 1, perPage: 50));
+// $page->items (ObjectComment: uuid, text, writtenAt, author, resolution|null),
+// ->page, ->perPage, ->total
+$commentUuid = $client->objects->createComment($uuid, new ObjectCommentInput('Needs a new battery'));
+$client->objects->resolveComment($uuid, $commentUuid);  // PUT .../resolution
+$client->objects->reopenComment($uuid, $commentUuid);   // DELETE .../resolution
+$client->objects->deleteComment($uuid, $commentUuid);
+
+// History without the expensive total count; at most 200 entries per page
+$history = $client->objects->pagedHistory($uuid, new HistoryListOptions(page: 1, perPage: 50));
+// $history->items, ->page, ->perPage, ->hasMore
+
+// Categories an object can have
+$categories = $client->categories->list(new PageOptions(perPage: 100));
+```
+
+`objects->history()` is deprecated in favor of `pagedHistory()`.
+
 ### Rooms
 
 ```php
@@ -150,9 +176,21 @@ field maps unchanged, including custom fields.
 
 ```php
 use Seventhings\Models\UserListOptions;
+use Seventhings\Models\FilterEntry;
+use Seventhings\Models\Enums\UserSortBy;
+use Seventhings\Models\Enums\UserSortOrder;
 
-$result = $client->users->list();
+$result = $client->users->list(); // deprecated: use listPaged()
 // $result->items, $result->total, $result->page, etc.
+
+// Filterable list (API v0.21728): filters on firstname, lastname,
+// display_name and email; sort by id, email, firstname or lastname.
+$result = $client->users->listPaged(new UserListOptions(
+    perPage: 25,
+    sortBy: UserSortBy::Lastname,
+    order: UserSortOrder::Asc,
+    filters: [FilterEntry::like('lastname', 'Miller')],
+));
 
 $user = $client->users->get($uuid);
 $user = $client->users->getById($id);
@@ -162,6 +200,7 @@ $user = $client->users->getById($id);
 
 ```php
 use Seventhings\Models\PersonListOptions;
+use Seventhings\Models\FilterEntry;
 use Seventhings\Models\FilterObject;
 use Seventhings\Models\Enums\SortDirection;
 
@@ -174,6 +213,14 @@ $result = $client->persons->list(new PersonListOptions(
     perPage: 25,
     sort: ['id' => SortDirection::Desc],
 ));
+
+// Filters and quick search. quickSearch looks at name and e-mail fields
+// (e.g. first and last name together) and makes the server ignore filters.
+$result = $client->persons->list(new PersonListOptions(
+    filters: [FilterEntry::like('email', '@example.com')],
+));
+$result = $client->persons->list(new PersonListOptions(quickSearch: 'Max Mustermann'));
+$count = $client->persons->count(new PersonListOptions(quickSearch: 'Max'));
 
 // Each PersonResponse exposes typed convenience props (uuid, email, firstname, …).
 // Person fields are template-defined, so any custom field beyond those props is
@@ -211,8 +258,17 @@ $client->persons->createUser(new FilterObject(
 // Upload a file
 $fileUuid = $client->files->upload('report.pdf', $fileContents);
 
-// List all files
+// First page of files (server default page size)
 $files = $client->files->list();
+
+// Paginate and filter (uuid, name, type, size, created_at; sort is not
+// supported and is not sent)
+$page = $client->files->listPaged(new ListOptions(
+    page: 1,
+    perPage: 25,
+    filters: [FilterEntry::like('name', 'invoice')],
+));
+// $page->items, ->page, ->perPage, ->total
 
 // Get metadata
 $meta = $client->files->get($fileUuid);
@@ -234,6 +290,9 @@ $small = $client->files->getThumbnail($fileUuid, 320, 240);
 use Seventhings\Models\CreateTaskRequest;
 use Seventhings\Models\UpdateTaskRequest;
 use Seventhings\Models\TaskListOptions;
+use Seventhings\Models\ListOptions;
+use Seventhings\Models\FilterEntry;
+use Seventhings\Models\Enums\SortDirection;
 use Seventhings\Models\TaskReferenceInput;
 use Seventhings\Models\TimeInterval;
 use Seventhings\Models\Enums\TaskStatus;
@@ -265,9 +324,24 @@ $client->tasks->delete($uuid);
 // Change status
 $client->tasks->updateStatus($uuid, TaskStatus::Closed);
 
-// List with filters
+// Paginated list with filters, sorting and tags (API v0.21728)
+$page = $client->tasks->listPaged(new ListOptions(
+    page: 1,
+    perPage: 25,
+    sort: ['deadline' => SortDirection::Desc], // sent lowercase, as the API requires
+    filters: [FilterEntry::in('tags', 'Summer festival')],
+));
+// $page->items (TaskResponse with ->tags), ->page, ->perPage, ->total, ->sort
+
+// Deprecated unpaged list: use listPaged()
 $tasks = $client->tasks->list(new TaskListOptions(status: TaskStatus::Open));
 ```
+
+Tags are free-form labels (1..64 characters, deduplicated case-insensitively
+by the server). `CreateTaskRequest` and `UpdateTaskRequest` take
+`tags: ['a', 'b']`; `null` omits the field (an update keeps the existing
+tags) and `[]` removes them all. Task and rental references expose
+`mayOpen` (read-only).
 
 `reminders: null` omits the field, `[]` explicitly disables reminders, and a
 zero interval (`new TimeInterval(TimeIntervalUnit::Days, 0)`) means "on the
@@ -320,6 +394,22 @@ $rental->issueAt;   // "2026-11-01T08:00:00+00:00"
 $client->rentals->update($uuid, new UpdateRentalCaseRequest(/* same fields as create */));
 $client->rentals->delete($uuid);
 ```
+
+`create()` returns only the UUID. The API may skip objects that are not
+reservable; use `createWithResult()` to learn which ones (the list is never
+null, and is empty when the response has no body):
+
+```php
+$result = $client->rentals->createWithResult(new CreateRentalCaseRequest(
+    /* ... */
+    tags: ['team-event'],  // optional, omitted when null
+    notify: false,         // optional, omitted when null
+));
+$result->uuid;
+$result->skippedObjectUuids; // string[]
+```
+
+`RentalCaseResponse` exposes `tags` and `notify`.
 
 A renter is required by the SDK types: although the API description marks it
 optional, the current server fails when it is omitted. On update, leaving
@@ -386,6 +476,9 @@ Omitting options uses the API defaults: page **1**, **50** entries per page.
 The API caps history pages at **200** entries. Use `HistoryListOptions` to
 request subsequent pages; resources without recorded changes return empty
 items. History does not accept list filters or sorting options.
+
+`objects->history()` is deprecated; use `objects->pagedHistory()`, which
+reports `hasMore` instead of a total.
 
 ### PDF Reports
 
@@ -560,10 +653,16 @@ foreach ($client->objects->all($options) as $obj) { /* ... */ }
 `all()` is available on `objects`, `rooms`, `locations` (yielding `Fields`),
 and on `persons` / `users` / `catalogItems` (yielding their typed response objects).
 
-Tasks and Users have their own option classes:
+`ListOptions` is also used by `tasks->listPaged()` and `files->listPaged()`.
+`PageOptions` (page and per page only) is used by `categories->list()` and
+`objects->listComments()`.
+
+`TaskListOptions` and `UserListOptions` configure the deprecated
+`tasks->list()` / `users->list()` endpoints (`UserListOptions` also drives
+`users->listPaged()` and accepts `filters`):
 
 ```php
-// Tasks
+// Tasks (deprecated endpoint)
 $tasks = $client->tasks->list(new TaskListOptions(
     status: TaskStatus::Open,
     assignee: $userUuid,

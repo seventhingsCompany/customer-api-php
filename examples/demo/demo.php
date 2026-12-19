@@ -29,6 +29,8 @@ use Seventhings\Models\FileAttachment;
 use Seventhings\Models\FilterEntry;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\ListOptions;
+use Seventhings\Models\ObjectCommentInput;
+use Seventhings\Models\PageOptions;
 use Seventhings\Models\PersonListOptions;
 use Seventhings\Models\RentalCaseReferenceInput;
 use Seventhings\Models\RentalCaseRenter;
@@ -107,8 +109,28 @@ $updated = $client->objects->get($objUuid);
 pf('Objects', 'Patched object — inventory_name=%s', $updated['inventory_name']);
 
 $historyOptions = new HistoryListOptions(page: 1, perPage: 5);
-$objectHistory = $client->objects->history($objUuid, $historyOptions);
+$objectHistory = $client->objects->history($objUuid, $historyOptions); // deprecated: see pagedHistory() below
 pf('History', 'Object: %d total change(s), %d on this page', $objectHistory->total, count($objectHistory->items));
+
+// API v0.21728 endpoints are skipped on instances that do not serve them yet.
+try {
+    $pagedHistory = $client->objects->pagedHistory($objUuid, $historyOptions);
+    pf('History', 'Object (paged): %d on this page, more=%s', count($pagedHistory->items), $pagedHistory->hasMore ? 'yes' : 'no');
+
+    $commentUuid = $client->objects->createComment($objUuid, new ObjectCommentInput('SDK demo comment'));
+    $client->objects->resolveComment($objUuid, $commentUuid);
+    $comments = $client->objects->listComments($objUuid, new PageOptions(perPage: 10));
+    pf('Objects', 'Comment %s created and resolved; %d comment(s) on the object', $commentUuid, $comments->total);
+    $client->objects->deleteComment($objUuid, $commentUuid);
+
+    $categories = $client->categories->list(new PageOptions(perPage: 5));
+    pf('Objects', '%d categor(ies) in total', $categories->total);
+} catch (ApiException $e) {
+    if (!isNotFound($e)) {
+        throw $e;
+    }
+    pf('Objects', 'Comments, paged history and categories are not served by this instance; skipping');
+}
 
 // Render the object before deleting it. The API returns PDF bytes without
 // storing a document; this demo only prints the size.
@@ -237,6 +259,16 @@ pf('Tasks', 'Created task %s referencing object %s', $taskUuid, $taskObjUuid);
 // Close the task
 $client->tasks->updateStatus($taskUuid, TaskStatus::Closed);
 pf('Tasks', 'Updated task status to closed');
+
+try {
+    $taskPage = $client->tasks->listPaged(new ListOptions(perPage: 5, sort: ['deadline' => SortDirection::Desc]));
+    pf('Tasks', 'Paged task list: %d total', $taskPage->total);
+} catch (ApiException $e) {
+    if (!isNotFound($e)) {
+        throw $e;
+    }
+    pf('Tasks', 'Paged task list is not served by this instance; skipping');
+}
 
 $taskHistory = $client->tasks->history($taskUuid, $historyOptions);
 pf('History', 'Task: %d total change(s)', $taskHistory->total);
