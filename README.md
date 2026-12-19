@@ -413,6 +413,13 @@ $result->skippedObjectUuids; // string[]
 `UpdateRentalCaseRequest` takes the same optional `tags` and `notify`: `null`
 omits them (the stored tags are kept) and `tags: []` removes all tags.
 
+Server deviations from the spec (conformance instance, v0.21728):
+`createWithResult()` for an object already reserved in the period answers
+400 "Rental case references are not available" instead of 201 with
+`skipped_object_uuids`, so the skip list is always empty on success. The task
+list accepts only lowercase sort directions (the SDK lowercases them) but
+echoes them uppercase in `sort`; compare case-insensitively.
+
 A renter is required by the SDK types: although the API description marks it
 optional, the current server fails when it is omitted. On update, leaving
 `isFullDay`, `issueAt` and `dueAt` null keeps the stored kind and moves its

@@ -24,12 +24,15 @@ use Seventhings\Models\PersonListOptions;
 use Seventhings\Models\RentalCaseReferenceInput;
 use Seventhings\Models\RentalCaseRenter;
 use Seventhings\Models\TaskReferenceInput;
+use Seventhings\Models\UpdateRentalCaseRequest;
+use Seventhings\Models\UpdateTaskRequest;
 use Seventhings\Models\UserListOptions;
 
 /**
- * Exercises the customer API v0.21728 additions. Tests for endpoints or
- * request properties an instance does not serve yet (404, or 400 "additional
- * properties") are skipped; the shapes then follow the spec only.
+ * Exercises the customer API v0.21728 additions. Verified live against the
+ * conformance instance (v0.21728). Tests for endpoints or request properties
+ * an older instance does not serve (404, or 400 "additional properties") are
+ * still skipped there.
  */
 final class ApiV21728Test extends IntegrationTestCase
 {
@@ -193,6 +196,25 @@ final class ApiV21728Test extends IntegrationTestCase
         $this->assertSame(1, $page->total);
         $this->assertSame($uuid, $page->items[0]->uuid);
         $this->assertContains($tag, $page->items[0]->tags);
+        // The server accepts lowercase directions but echoes them uppercase.
+        $this->assertSame('desc', strtolower($page->sort['deadline'] ?? ''));
+
+        $task = self::$client->tasks->get($uuid);
+        $update = fn(?array $tags) => new UpdateTaskRequest(
+            title: $task->title,
+            deadline: $task->deadline,
+            assignees: [$this->firstUserUuid()],
+            references: [new TaskReferenceInput(TaskReferenceType::Asset, $object)],
+            reminders: [],
+            recurringSchedule: null,
+            tags: $tags,
+        );
+
+        self::$client->tasks->update($uuid, $update(null));
+        $this->assertSame([$tag], self::$client->tasks->get($uuid)->tags, 'omitted tags keep the stored tags');
+
+        self::$client->tasks->update($uuid, $update([]));
+        $this->assertSame([], self::$client->tasks->get($uuid)->tags, '[] clears the tags');
     }
 
     #[Test]
@@ -300,6 +322,26 @@ final class ApiV21728Test extends IntegrationTestCase
 
         $rental = self::$client->rentals->get($result->uuid);
         $this->assertSame(['php-sdk'], $rental->tags);
+        $this->assertFalse($rental->notify);
+
+        $update = fn(?array $tags, ?bool $notify) => new UpdateRentalCaseRequest(
+            title: $request->title,
+            issueDate: '2099-01-01',
+            dueDate: '2099-01-02',
+            comment: '',
+            responsibleUserUuid: $request->responsibleUserUuid,
+            renter: $request->renter,
+            references: $request->references,
+            attachments: [],
+            tags: $tags,
+            notify: $notify,
+        );
+        self::$client->rentals->update($result->uuid, $update(null, null));
+        $this->assertSame(['php-sdk'], self::$client->rentals->get($result->uuid)->tags, 'omitted tags keep the stored tags');
+
+        self::$client->rentals->update($result->uuid, $update([], false));
+        $rental = self::$client->rentals->get($result->uuid);
+        $this->assertSame([], $rental->tags, '[] clears the tags');
         $this->assertFalse($rental->notify);
     }
 }
