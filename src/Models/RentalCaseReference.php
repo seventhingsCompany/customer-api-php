@@ -13,6 +13,8 @@ readonly class RentalCaseReference
         public string $uuid,
         public ?string $name,
         public ?int $id,
+        /** Whether the authenticated user may open the referenced entity (false when the server omits it). */
+        public bool $mayOpen = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -22,6 +24,7 @@ readonly class RentalCaseReference
             uuid: $data['uuid'],
             name: $data['name'] ?? null,
             id: $data['id'] ?? null,
+            mayOpen: (bool) ($data['may_open'] ?? false),
         );
     }
 }

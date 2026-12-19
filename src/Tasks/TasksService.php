@@ -10,8 +10,10 @@ use Seventhings\Models\CreateTaskRequest;
 use Seventhings\Models\Enums\TaskStatus;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\HistoryResponse;
+use Seventhings\Models\ListOptions;
 use Seventhings\Models\TaskHistoryEntry;
 use Seventhings\Models\TaskListOptions;
+use Seventhings\Models\TaskListResponse;
 use Seventhings\Models\TaskResponse;
 use Seventhings\Models\UpdateTaskRequest;
 
@@ -20,6 +22,10 @@ final class TasksService
     public function __construct(private readonly HttpClient $httpClient) {}
 
     /**
+     * @deprecated The API deprecated GET /task-management/tasks. Use
+     *     {@see listPaged()}, which adds pagination, filtering, sorting and
+     *     tags.
+     *
      * @return TaskResponse[]
      */
     public function list(?TaskListOptions $options = null): array
@@ -38,6 +44,28 @@ final class TasksService
             fn(array $item) => TaskResponse::fromArray($item),
             $response->json(),
         );
+    }
+
+    /**
+     * Returns one page of tasks. Supports page, perPage, sort and filters.
+     * Filter fields: uuid, status, deadline, author, assignees,
+     * reference_type, title, slug, comment, created_at and tags; any other
+     * field is refused with 400. Filter by tags with
+     * FilterEntry::in('tags', 'Summer festival'), which keeps tasks carrying
+     * all given tags (case-insensitive); tags allow no other operator. Sort
+     * directions are sent lowercase ("asc"/"desc") as the API requires.
+     */
+    public function listPaged(?ListOptions $options = null): TaskListResponse
+    {
+        $path = 'task-management/task-list';
+        if ($options !== null) {
+            $qs = $options->toLowercaseSortQueryString();
+            if ($qs !== '') {
+                $path .= '?' . $qs;
+            }
+        }
+
+        return TaskListResponse::fromArray($this->httpClient->get($path)->json());
     }
 
     public function get(string $uuid): TaskResponse

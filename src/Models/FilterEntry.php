@@ -74,6 +74,29 @@ readonly class FilterEntry
         return new self($field, FilterOperator::Nin, $values);
     }
 
+    /**
+     * Renders filter entries as deep-object query parts
+     * (`filter[f][op]=v`, multi-value operators as `filter[f][op][]=v`).
+     *
+     * @param FilterEntry[] $filters
+     * @return list<string>
+     */
+    public static function toQueryParts(array $filters): array
+    {
+        $parts = [];
+        foreach ($filters as $filter) {
+            if ($filter->isMultiValueOp()) {
+                foreach ($filter->values as $value) {
+                    $parts[] = 'filter[' . $filter->field . '][' . $filter->operator->value . '][]=' . rawurlencode($value);
+                }
+            } else {
+                $value = $filter->values[0] ?? '';
+                $parts[] = 'filter[' . $filter->field . '][' . $filter->operator->value . ']=' . rawurlencode($value);
+            }
+        }
+        return $parts;
+    }
+
     public function isMultiValueOp(): bool
     {
         return in_array($this->operator, [

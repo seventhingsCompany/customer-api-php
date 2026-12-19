@@ -6,6 +6,7 @@ namespace Seventhings;
 
 use Seventhings\Auth\AuthService;
 use Seventhings\CatalogItems\CatalogItemsService;
+use Seventhings\Categories\CategoriesService;
 use Seventhings\CircularityHub\CircularityHubService;
 use Seventhings\FieldDefinitions\FieldDefinitionsService;
 use Seventhings\Files\FilesService;
@@ -35,6 +36,7 @@ final class Client
     public readonly FieldDefinitionsService $fieldDefinitions;
     public readonly CircularityHubService $circularityHub;
     public readonly CatalogItemsService $catalogItems;
+    public readonly CategoriesService $categories;
 
     private function __construct(HttpClient $httpClient)
     {
@@ -52,6 +54,7 @@ final class Client
         $this->fieldDefinitions = new FieldDefinitionsService($httpClient);
         $this->circularityHub = new CircularityHubService($httpClient);
         $this->catalogItems = new CatalogItemsService($httpClient);
+        $this->categories = new CategoriesService($httpClient);
     }
 
     /**

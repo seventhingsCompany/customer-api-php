@@ -23,6 +23,21 @@ readonly class ListOptions
 
     public function toQueryString(): string
     {
+        return $this->encode(false);
+    }
+
+    /**
+     * Like {@see toQueryString()} but sends sort directions in lowercase
+     * ("asc"/"desc"), as required by endpoints whose sort enum is lowercase
+     * (the task list).
+     */
+    public function toLowercaseSortQueryString(): string
+    {
+        return $this->encode(true);
+    }
+
+    private function encode(bool $lowercaseSort): string
+    {
         $parts = [];
 
         if ($this->page !== null) {
@@ -33,21 +48,13 @@ readonly class ListOptions
             $parts[] = 'per_page=' . $this->perPage;
         }
 
-        foreach ($this->sort as $field => $direction) {
-            $parts[] = 'sort[' . $field . ']=' . $direction->value;
+        $sort = $this->sort;
+        ksort($sort, SORT_STRING); // deterministic query strings
+        foreach ($sort as $field => $direction) {
+            $value = $lowercaseSort ? strtolower($direction->value) : $direction->value;
+            $parts[] = 'sort[' . $field . ']=' . $value;
         }
 
-        foreach ($this->filters as $filter) {
-            if ($filter->isMultiValueOp()) {
-                foreach ($filter->values as $value) {
-                    $parts[] = 'filter[' . $filter->field . '][' . $filter->operator->value . '][]=' . rawurlencode($value);
-                }
-            } else {
-                $value = $filter->values[0] ?? '';
-                $parts[] = 'filter[' . $filter->field . '][' . $filter->operator->value . ']=' . rawurlencode($value);
-            }
-        }
-
-        return implode('&', $parts);
+        return implode('&', [...$parts, ...FilterEntry::toQueryParts($this->filters)]);
     }
 }

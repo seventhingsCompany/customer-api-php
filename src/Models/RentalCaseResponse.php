@@ -11,6 +11,7 @@ readonly class RentalCaseResponse
     /**
      * @param RentalCaseReference[] $references
      * @param AttachmentFile[] $attachments
+     * @param string[] $tags free-form labels
      */
     public function __construct(
         public string $uuid,
@@ -31,6 +32,8 @@ readonly class RentalCaseResponse
         public bool $isFullDay = true,
         public ?string $issueAt = null,
         public ?string $dueAt = null,
+        public array $tags = [],
+        public bool $notify = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -54,6 +57,8 @@ readonly class RentalCaseResponse
             isFullDay: $data['is_full_day'] ?? true,
             issueAt: $data['issue_at'] ?? null,
             dueAt: $data['due_at'] ?? null,
+            tags: $data['tags'] ?? [],
+            notify: (bool) ($data['notify'] ?? false),
         );
     }
 }

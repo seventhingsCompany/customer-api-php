@@ -14,6 +14,11 @@ final class UsersService
 {
     public function __construct(private readonly HttpClient $httpClient) {}
 
+    /**
+     * @deprecated The API deprecated GET /users. Use {@see listPaged()},
+     *     which adds filtering and more sort fields. Filters set on $options
+     *     are not sent usefully to this endpoint.
+     */
     public function list(?UserListOptions $options = null): UserListResponse
     {
         $path = 'users';
@@ -27,6 +32,25 @@ final class UsersService
         $response = $this->httpClient->get($path);
 
         return UserListResponse::fromArray($response->json());
+    }
+
+    /**
+     * Returns one page of users. Supports page, perPage, sortBy (id, email,
+     * firstname, lastname), order and filters on firstname, lastname,
+     * display_name and email (e.g. FilterEntry::like('lastname', 'Miller'));
+     * any other filter field is refused with 400.
+     */
+    public function listPaged(?UserListOptions $options = null): UserListResponse
+    {
+        $path = 'user-list';
+        if ($options !== null) {
+            $qs = $options->toQueryString();
+            if ($qs !== '') {
+                $path .= '?' . $qs;
+            }
+        }
+
+        return UserListResponse::fromArray($this->httpClient->get($path)->json());
     }
 
     /**
@@ -47,6 +71,7 @@ final class UsersService
                 perPage: $perPage,
                 sortBy: $options?->sortBy,
                 order: $options?->order,
+                filters: $options?->filters ?? [],
             ))->items;
 
             foreach ($items as $item) {

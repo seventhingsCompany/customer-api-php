@@ -10,6 +10,10 @@ use Seventhings\Models\Fields;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\HistoryResponse;
 use Seventhings\Models\ListOptions;
+use Seventhings\Models\ObjectCommentInput;
+use Seventhings\Models\ObjectCommentListResponse;
+use Seventhings\Models\PageOptions;
+use Seventhings\Models\PagedHistoryResponse;
 use Seventhings\Response;
 
 final class ObjectsService
@@ -81,6 +85,9 @@ final class ObjectsService
      * Returns recorded changes, newest first. Dynamic event maps preserve all
      * asset, task, rental_case, and object_merge payload fields.
      *
+     * @deprecated The API deprecated GET /object/{uuid}/history. Use
+     *     {@see pagedHistory()}, which avoids the expensive total count.
+     *
      * @return HistoryResponse<array<string, mixed>>
      */
     public function history(string $uuid, ?HistoryListOptions $options = null): HistoryResponse
@@ -89,6 +96,68 @@ final class ObjectsService
             $this->httpClient->get('object/' . rawurlencode($uuid) . '/history', $options)->json(),
             fn(array $item) => $item,
         );
+    }
+
+    /**
+     * Returns one page of object changes, newest first. Unlike
+     * {@see history()} it reports `hasMore` instead of a total. The API
+     * allows at most 200 entries per page.
+     *
+     * @return PagedHistoryResponse<array<string, mixed>>
+     */
+    public function pagedHistory(string $uuid, ?HistoryListOptions $options = null): PagedHistoryResponse
+    {
+        return PagedHistoryResponse::fromArray(
+            $this->httpClient->get('object/' . rawurlencode($uuid) . '/paged-history', $options)->json(),
+            fn(array $item) => $item,
+        );
+    }
+
+    /** Returns one page of the comments on an object. */
+    public function listComments(string $objectUuid, ?PageOptions $options = null): ObjectCommentListResponse
+    {
+        return ObjectCommentListResponse::fromArray(
+            $this->httpClient->get($this->commentsPath($objectUuid), $options)->json(),
+        );
+    }
+
+    /**
+     * Writes a comment on an object and returns the new comment's UUID
+     * (Location-UUID header, falling back to Location). The text must not be
+     * empty.
+     */
+    public function createComment(string $objectUuid, ObjectCommentInput $input): string
+    {
+        $response = $this->httpClient->post($this->commentsPath($objectUuid), $input->toArray());
+
+        return Helpers::uuidFromLocationUuidHeader($response);
+    }
+
+    public function deleteComment(string $objectUuid, string $commentUuid): void
+    {
+        $this->httpClient->delete($this->commentPath($objectUuid, $commentUuid));
+    }
+
+    /** Marks a comment as resolved (PUT .../resolution). */
+    public function resolveComment(string $objectUuid, string $commentUuid): void
+    {
+        $this->httpClient->put($this->commentPath($objectUuid, $commentUuid) . '/resolution');
+    }
+
+    /** Reopens a resolved comment (DELETE .../resolution). */
+    public function reopenComment(string $objectUuid, string $commentUuid): void
+    {
+        $this->httpClient->delete($this->commentPath($objectUuid, $commentUuid) . '/resolution');
+    }
+
+    private function commentsPath(string $objectUuid): string
+    {
+        return 'object/' . rawurlencode($objectUuid) . '/comments';
+    }
+
+    private function commentPath(string $objectUuid, string $commentUuid): string
+    {
+        return $this->commentsPath($objectUuid) . '/' . rawurlencode($commentUuid);
     }
 
     public function patch(string $uuid, array $fields): void

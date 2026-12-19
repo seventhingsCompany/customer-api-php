@@ -12,6 +12,9 @@ readonly class CreateTaskRequest
      * @param TimeInterval[]|null $reminders null omits reminders; an empty
      *     array explicitly disables them; a zero interval means "on the deadline"
      * @param string[]|null $attachments
+     * @param string[]|null $tags free-form labels (1..64 characters each);
+     *     null omits the field (an update keeps the task's tags), an empty
+     *     array removes them all
      */
     public function __construct(
         public string $title,
@@ -23,6 +26,7 @@ readonly class CreateTaskRequest
         public ?string $comment = null,
         public ?array $attachments = null,
         public ?bool $notify = null,
+        public ?array $tags = null,
     ) {}
 
     public function toArray(): array
@@ -49,6 +53,10 @@ readonly class CreateTaskRequest
 
         if ($this->notify !== null) {
             $data['notify'] = $this->notify;
+        }
+
+        if ($this->tags !== null) {
+            $data['tags'] = $this->tags;
         }
 
         return $data;
