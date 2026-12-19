@@ -18,11 +18,18 @@ readonly class PersonListOptions
 {
     /**
      * @param array<string, SortDirection> $sort field key => direction
+     * @param FilterEntry[] $filters deep-object filters, e.g.
+     *     FilterEntry::like('email', '@example.com')
+     * @param string|null $quickSearch searches name and e-mail fields for the
+     *     text (e.g. first and last name together); when set, the server
+     *     ignores $filters
      */
     public function __construct(
         public ?int $page = null,
         public ?int $perPage = null,
         public array $sort = [],
+        public array $filters = [],
+        public ?string $quickSearch = null,
     ) {}
 
     public function toQueryString(): string
@@ -39,6 +46,12 @@ readonly class PersonListOptions
 
         foreach ($this->sort as $field => $direction) {
             $parts[] = 'sort[' . $field . ']=' . $direction->value;
+        }
+
+        array_push($parts, ...FilterEntry::toQueryParts($this->filters));
+
+        if ($this->quickSearch !== null) {
+            $parts[] = 'quick_search=' . rawurlencode($this->quickSearch);
         }
 
         return implode('&', $parts);

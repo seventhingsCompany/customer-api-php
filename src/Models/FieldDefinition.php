@@ -18,6 +18,9 @@ readonly class FieldDefinition
     /**
      * @param FieldAttribute[] $attributes
      * @param FieldRelation[] $relations
+     * @param mixed $defaultValue bool, number or string, or a list of strings
+     *     for MULTI_SELECT fields (see {@see defaultValueStrings()})
+     * @param bool $isMetaField true for system-managed fields (read-only)
      */
     public function __construct(
         public string $uuid,
@@ -29,6 +32,7 @@ readonly class FieldDefinition
         public ?string $comment,
         public mixed $defaultValue,
         public ?array $possibleValues,
+        public bool $isMetaField = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -49,7 +53,27 @@ readonly class FieldDefinition
             comment: $data['comment'] ?? null,
             defaultValue: $data['default_value'] ?? null,
             possibleValues: $data['possible_values'] ?? null,
+            isMetaField: (bool) ($data['is_meta_field'] ?? false),
         );
+    }
+
+    /**
+     * Returns the default value as a list of strings when it is one
+     * (MULTI_SELECT fields), or null otherwise.
+     *
+     * @return list<string>|null
+     */
+    public function defaultValueStrings(): ?array
+    {
+        if (!is_array($this->defaultValue) || !array_is_list($this->defaultValue)) {
+            return null;
+        }
+        foreach ($this->defaultValue as $value) {
+            if (!is_string($value)) {
+                return null;
+            }
+        }
+        return $this->defaultValue;
     }
 
     /**

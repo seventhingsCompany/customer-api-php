@@ -50,6 +50,8 @@ final class PersonsService
                 page: $page,
                 perPage: $perPage,
                 sort: $options?->sort ?? [],
+                filters: $options?->filters ?? [],
+                quickSearch: $options?->quickSearch,
             ))->items;
 
             foreach ($items as $item) {

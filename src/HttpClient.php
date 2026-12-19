@@ -11,6 +11,7 @@ use Seventhings\Models\ApiException;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\ListOptions;
 use Seventhings\Models\NetworkException;
+use Seventhings\Models\PageOptions;
 
 /**
  * @internal
@@ -44,7 +45,7 @@ final class HttpClient
         return $this->token;
     }
 
-    public function get(string $path, ListOptions|HistoryListOptions|null $options = null): Response
+    public function get(string $path, ListOptions|HistoryListOptions|PageOptions|null $options = null): Response
     {
         $url = $this->buildUrl($path);
         if ($options !== null) {

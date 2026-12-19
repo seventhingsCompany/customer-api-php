@@ -6,13 +6,18 @@ namespace Seventhings\Files;
 
 use Seventhings\Helpers;
 use Seventhings\HttpClient;
+use Seventhings\Models\FileListResponse;
 use Seventhings\Models\FileResponse;
+use Seventhings\Models\ListOptions;
 
 final class FilesService
 {
     public function __construct(private readonly HttpClient $httpClient) {}
 
     /**
+     * Returns the first page of files (server default page size) without
+     * filtering. Use {@see listPaged()} for pagination and filtering.
+     *
      * @return FileResponse[]
      */
     public function list(): array
@@ -23,6 +28,22 @@ final class FilesService
             fn(array $item) => FileResponse::fromArray($item),
             $response->json()['items'],
         );
+    }
+
+    /**
+     * Returns one page of files. Supports page, perPage and filters on the
+     * fields uuid, name, type, size and created_at (e.g.
+     * FilterEntry::like('name', 'invoice')); an unknown filter field is
+     * refused by the API with 400. Sort is not supported by this endpoint and
+     * is not sent.
+     */
+    public function listPaged(?ListOptions $options = null): FileListResponse
+    {
+        if ($options !== null && $options->sort !== []) {
+            $options = new ListOptions($options->page, $options->perPage, [], $options->filters);
+        }
+
+        return FileListResponse::fromArray($this->httpClient->get('files', $options)->json());
     }
 
     public function get(string $uuid): FileResponse

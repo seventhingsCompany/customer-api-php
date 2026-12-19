@@ -30,6 +30,12 @@ final class Helpers
     /** Prefers the Location-UUID header and falls back to the Location path. */
     public static function uuidFromFileUpload(Response $response): string
     {
+        return self::uuidFromLocationUuidHeader($response);
+    }
+
+    /** Prefers the Location-UUID header and falls back to the Location path. */
+    public static function uuidFromLocationUuidHeader(Response $response): string
+    {
         $locationUuid = $response->headerLine('Location-UUID');
         if ($locationUuid !== '') {
             return $locationUuid;

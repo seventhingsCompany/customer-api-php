@@ -15,6 +15,8 @@ readonly class TaskReference
         public string $name,
         public int $id,
         public TaskReferenceStatus $status,
+        /** Whether the authenticated user may open the referenced entity (false when the server omits it). */
+        public bool $mayOpen = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -25,6 +27,7 @@ readonly class TaskReference
             name: $data['name'],
             id: $data['id'],
             status: TaskReferenceStatus::from($data['status']),
+            mayOpen: (bool) ($data['may_open'] ?? false),
         );
     }
 }

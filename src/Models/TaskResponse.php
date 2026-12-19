@@ -13,6 +13,7 @@ readonly class TaskResponse
      * @param TaskReference[] $references
      * @param TimeInterval[] $reminders
      * @param AttachmentFile[] $attachments
+     * @param string[] $tags free-form labels
      */
     public function __construct(
         public string $uuid,
@@ -28,6 +29,7 @@ readonly class TaskResponse
         public array $attachments,
         public ?string $createdAt,
         public ?string $updatedAt,
+        public array $tags = [],
     ) {}
 
     public static function fromArray(array $data): self
@@ -46,6 +48,7 @@ readonly class TaskResponse
             attachments: array_map(fn(array $a) => AttachmentFile::fromArray($a), $data['attachments'] ?? []),
             createdAt: $data['created_at'] ?? null,
             updatedAt: $data['updated_at'] ?? null,
+            tags: $data['tags'] ?? [],
         );
     }
 }

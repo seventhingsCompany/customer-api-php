@@ -14,6 +14,10 @@ readonly class UpdateRentalCaseRequest
     /**
      * @param RentalCaseReferenceInput[] $references
      * @param string[] $attachments
+     * @param string[]|null $tags free-form labels (1..64 characters each);
+     *     omitted when null (the stored tags are kept), an empty array
+     *     removes them all
+     * @param bool|null $notify whether notifications are sent; omitted when null
      */
     public function __construct(
         public string $title,
@@ -29,6 +33,8 @@ readonly class UpdateRentalCaseRequest
         public ?bool $isFullDay = null,
         public ?string $issueAt = null,
         public ?string $dueAt = null,
+        public ?array $tags = null,
+        public ?bool $notify = null,
     ) {}
 
     public function toArray(): array
@@ -62,6 +68,14 @@ readonly class UpdateRentalCaseRequest
 
         if ($this->dueAt !== null) {
             $data['due_at'] = $this->dueAt;
+        }
+
+        if ($this->tags !== null) {
+            $data['tags'] = $this->tags;
+        }
+
+        if ($this->notify !== null) {
+            $data['notify'] = $this->notify;
         }
 
         return $data;

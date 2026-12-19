@@ -19,6 +19,8 @@ use Seventhings\Models\ApiException;
 use Seventhings\Models\CreateRentalCaseRequest;
 use Seventhings\Models\CreateReportRequest;
 use Seventhings\Models\CreateTaskRequest;
+use Seventhings\Models\Enums\AssetTrackingTemplate;
+use Seventhings\Models\Enums\FieldTypeName;
 use Seventhings\Models\Enums\FilterOperator;
 use Seventhings\Models\Enums\RentalCaseReferenceType;
 use Seventhings\Models\Enums\RenterType;
@@ -29,6 +31,8 @@ use Seventhings\Models\FileAttachment;
 use Seventhings\Models\FilterEntry;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\ListOptions;
+use Seventhings\Models\ObjectCommentInput;
+use Seventhings\Models\PageOptions;
 use Seventhings\Models\PersonListOptions;
 use Seventhings\Models\RentalCaseReferenceInput;
 use Seventhings\Models\RentalCaseRenter;
@@ -36,6 +40,10 @@ use Seventhings\Models\TaskReferenceInput;
 use Seventhings\Models\Enums\TaskReferenceType;
 use Seventhings\Models\TimeInterval;
 use Seventhings\Models\UpdateRentalCaseRequest;
+use Seventhings\Models\UpdateTaskRequest;
+use Seventhings\Models\UserListOptions;
+use Seventhings\Models\Enums\UserSortBy;
+use Seventhings\Models\Enums\UserSortOrder;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -63,6 +71,34 @@ function pf(string $tag, string $format, mixed ...$args): void
 function isNotFound(\Throwable $e): bool
 {
     return $e instanceof ApiException && $e->statusCode === 404;
+}
+
+/**
+ * True when an older server does not know a v0.21728 endpoint (404) or rejects
+ * a v0.21728 request property (400 "additional properties").
+ */
+function isUnsupported(\Throwable $e): bool
+{
+    return $e instanceof ApiException
+        && ($e->statusCode === 404
+            || ($e->statusCode === 400 && stripos($e->body . $e->getMessage(), 'additional properties') !== false));
+}
+
+/**
+ * Runs a v0.21728 step; logs a skip and returns false on older servers.
+ */
+function optionalStep(string $tag, string $what, callable $step): bool
+{
+    try {
+        $step();
+        return true;
+    } catch (ApiException $e) {
+        if (!isUnsupported($e)) {
+            throw $e;
+        }
+        pf($tag, '%s is not served by this instance; skipping', $what);
+        return false;
+    }
 }
 
 // ── Configuration ────────────────────────────────────────────────────────────
@@ -107,8 +143,41 @@ $updated = $client->objects->get($objUuid);
 pf('Objects', 'Patched object — inventory_name=%s', $updated['inventory_name']);
 
 $historyOptions = new HistoryListOptions(page: 1, perPage: 5);
-$objectHistory = $client->objects->history($objUuid, $historyOptions);
-pf('History', 'Object: %d total change(s), %d on this page', $objectHistory->total, count($objectHistory->items));
+
+// API v0.21728 endpoints are skipped on instances that do not serve them yet.
+$hasPagedHistory = optionalStep('History', 'Paged object history', function () use ($client, $objUuid, $historyOptions) {
+    $pagedHistory = $client->objects->pagedHistory($objUuid, $historyOptions);
+    pf('History', 'Object (paged): %d on this page, more=%s', count($pagedHistory->items), $pagedHistory->hasMore ? 'yes' : 'no');
+});
+if (!$hasPagedHistory) {
+    // Older-server fallback: the deprecated history endpoint with a total count.
+    $objectHistory = $client->objects->history($objUuid, $historyOptions);
+    pf('History', 'Object (deprecated): %d total change(s), %d on this page', $objectHistory->total, count($objectHistory->items));
+}
+
+optionalStep('Objects', 'Object comments', function () use ($client, $objUuid) {
+    $commentUuid = $client->objects->createComment($objUuid, new ObjectCommentInput('SDK demo comment'));
+    pf('Objects', 'Created comment %s', $commentUuid);
+    try {
+        $comments = $client->objects->listComments($objUuid, new PageOptions(page: 1, perPage: 10));
+        pf('Objects', 'Listed %d comment(s) (total %d, page %d)', count($comments->items), $comments->total, $comments->page);
+
+        $client->objects->resolveComment($objUuid, $commentUuid);
+        pf('Objects', 'Resolved comment %s', $commentUuid);
+
+        $client->objects->reopenComment($objUuid, $commentUuid);
+        pf('Objects', 'Reopened comment %s', $commentUuid);
+    } finally {
+        $client->objects->deleteComment($objUuid, $commentUuid);
+        pf('Objects', 'Deleted comment %s', $commentUuid);
+    }
+});
+
+optionalStep('Objects', 'Categories', function () use ($client) {
+    $categories = $client->categories->list(new PageOptions(page: 1, perPage: 5));
+    $names = implode(', ', array_map(fn($c) => $c->name, array_slice($categories->items, 0, 3)));
+    pf('Objects', '%d categor(ies) in total; first: %s', $categories->total, $names === '' ? '-' : $names);
+});
 
 // Render the object before deleting it. The API returns PDF bytes without
 // storing a document; this demo only prints the size.
@@ -186,6 +255,15 @@ pf('Files', 'Uploaded file %s (demo.txt, %d bytes)', $fileUuid, strlen($fileCont
 $fileMeta = $client->files->get($fileUuid);
 pf('Files', 'File metadata — name=%s, type=%s, size=%d', $fileMeta->name, $fileMeta->type, $fileMeta->size);
 
+optionalStep('Files', 'Paged file list', function () use ($client) {
+    $files = $client->files->listPaged(new ListOptions(
+        page: 1,
+        perPage: 5,
+        filters: [FilterEntry::like('name', 'demo')],
+    ));
+    pf('Files', 'Paged file list (name like "demo"): %d of %d file(s), page %d', count($files->items), $files->total, $files->page);
+});
+
 // Create a temporary object to attach the file to
 $tmpObjUuid = $client->objects->create([
     'inventory_name' => 'SDK Demo File Host',
@@ -220,23 +298,67 @@ $taskObjUuid = $client->objects->create([
 ]);
 pf('Tasks', 'Created reference object %s', $taskObjUuid);
 
-$taskUuid = $client->tasks->create(new CreateTaskRequest(
-    title: 'SDK Demo Task',
-    deadline: '2026-12-31',
-    assignees: [$currentUser->uuid],
-    references: [
-        new TaskReferenceInput(TaskReferenceType::Asset, $taskObjUuid),
-    ],
-    reminders: [
-        new TimeInterval(TimeIntervalUnit::Days, 1),
-    ],
-    recurringSchedule: null,
-));
+$taskTags = ['sdk-demo', 'Summer festival'];
+$taskBase = [
+    'title' => 'SDK Demo Task',
+    'deadline' => '2026-12-31',
+    'assignees' => [$currentUser->uuid],
+    'references' => [new TaskReferenceInput(TaskReferenceType::Asset, $taskObjUuid)],
+    'reminders' => [new TimeInterval(TimeIntervalUnit::Days, 1)],
+    'recurringSchedule' => null,
+];
+$tagsSupported = true;
+try {
+    $taskUuid = $client->tasks->create(new CreateTaskRequest(...$taskBase, tags: $taskTags));
+} catch (ApiException $e) {
+    if (!isUnsupported($e)) {
+        throw $e;
+    }
+    pf('Tasks', 'Task tags are not served by this instance; skipping tags');
+    $tagsSupported = false;
+    $taskUuid = $client->tasks->create(new CreateTaskRequest(...$taskBase));
+}
 pf('Tasks', 'Created task %s referencing object %s', $taskUuid, $taskObjUuid);
+
+$task = $client->tasks->get($taskUuid);
+pf('Tasks', 'Task tags=[%s], created_at=%s', implode(', ', $task->tags), $task->createdAt ?? '');
+foreach ($task->references as $ref) {
+    pf('Tasks', '  reference %s (%s): mayOpen=%s', $ref->name, $ref->type->value, $ref->mayOpen ? 'yes' : 'no');
+}
+
+if ($tagsSupported) {
+    optionalStep('Tasks', 'Paged task list with tag filter', function () use ($client, $taskUuid) {
+        $tagged = $client->tasks->listPaged(new ListOptions(
+            page: 1,
+            perPage: 5,
+            sort: ['deadline' => SortDirection::Desc],
+            filters: [FilterEntry::in('tags', 'sdk-demo', 'Summer festival')],
+        ));
+        $found = count(array_filter($tagged->items, fn($t) => $t->uuid === $taskUuid)) > 0;
+        pf('Tasks', 'Paged task list filtered by tags: %d total, demo task %s', $tagged->total, $found ? 'found' : 'not on first page');
+    });
+
+    // PUT replaces the full state. tags: null omits the field and keeps the
+    // existing tags; tags: [] removes them all.
+    $client->tasks->update($taskUuid, new UpdateTaskRequest(...$taskBase, tags: null));
+    pf('Tasks', 'Updated with tags=null; tags kept: [%s]', implode(', ', $client->tasks->get($taskUuid)->tags));
+    $client->tasks->update($taskUuid, new UpdateTaskRequest(...$taskBase, tags: []));
+    pf('Tasks', 'Updated with tags=[]; tags now: [%s]', implode(', ', $client->tasks->get($taskUuid)->tags));
+}
 
 // Close the task
 $client->tasks->updateStatus($taskUuid, TaskStatus::Closed);
 pf('Tasks', 'Updated task status to closed');
+
+try {
+    $taskPage = $client->tasks->listPaged(new ListOptions(perPage: 5, sort: ['deadline' => SortDirection::Desc]));
+    pf('Tasks', 'Paged task list: %d total', $taskPage->total);
+} catch (ApiException $e) {
+    if (!isUnsupported($e)) {
+        throw $e;
+    }
+    pf('Tasks', 'Paged task list is not served by this instance; skipping');
+}
 
 $taskHistory = $client->tasks->history($taskUuid, $historyOptions);
 pf('History', 'Task: %d total change(s)', $taskHistory->total);
@@ -261,6 +383,27 @@ try {
 // Clean up reference object
 $client->objects->delete($taskObjUuid);
 pf('Tasks', 'Deleted reference object %s', $taskObjUuid);
+
+// ── Users ────────────────────────────────────────────────────────────────────
+
+section('Users', 'Listing users filtered and sorted…');
+
+optionalStep('Users', 'Filtered user list', function () use ($client, $currentUser) {
+    $needle = $currentUser->lastname !== null && $currentUser->lastname !== ''
+        ? mb_substr($currentUser->lastname, 0, 3)
+        : '@';
+    $users = $client->users->listPaged(new UserListOptions(
+        page: 1,
+        perPage: 5,
+        sortBy: UserSortBy::Lastname,
+        order: UserSortOrder::Asc,
+        filters: [$needle === '@' ? FilterEntry::like('email', '@') : FilterEntry::like('lastname', $needle)],
+    ));
+    pf('Users', 'Got %d of %d user(s) (sorted by lastname):', count($users->items), $users->total);
+    foreach ($users->items as $i => $u) {
+        pf('Users', '  %d. %s %s <%s>', $i + 1, $u->firstname ?? '', $u->lastname ?? '', $u->email);
+    }
+});
 
 // ── Persons ──────────────────────────────────────────────────────────────────
 // Field keys are template-defined; the default person template uses
@@ -302,6 +445,19 @@ if (!empty($personResp->items)) {
 }
 
 pf('Persons', 'Total persons: %d', $client->persons->count());
+
+optionalStep('Persons', 'Person filters and quick search', function () use ($client, $personResp) {
+    $filtered = $client->persons->list(new PersonListOptions(
+        page: 1,
+        perPage: 5,
+        filters: [FilterEntry::like('email', '@')],
+    ));
+    pf('Persons', 'Filter email like "@": %d of %d person(s)', count($filtered->items), $filtered->total);
+
+    $term = ($personResp->items[0]->firstname ?? '') !== '' ? $personResp->items[0]->firstname : 'a';
+    $quick = $client->persons->list(new PersonListOptions(page: 1, perPage: 5, quickSearch: $term));
+    pf('Persons', 'Quick search "%s": %d of %d person(s)', $term, count($quick->items), $quick->total);
+});
 
 // Full lifecycle: create → patch → delete.
 $personEmail = sprintf('demo.person+%d@example.com', (int) (microtime(true) * 1000));
@@ -423,12 +579,29 @@ try {
         'issueAt' => $start->format(\DateTimeInterface::ATOM),
     ];
     $rentalUuid = null;
+    $rentalExtras = ['tags' => ['sdk-demo', 'Summer festival'], 'notify' => true];
     try {
-        $rentalUuid = $client->rentals->create(new CreateRentalCaseRequest(
-            ...$rentalArgs,
-            title: 'SDK Demo Timed Rental',
-            dueAt: $start->modify('+2 hours')->format(\DateTimeInterface::ATOM),
-        ));
+        try {
+            $result = $client->rentals->createWithResult(new CreateRentalCaseRequest(
+                ...$rentalArgs,
+                ...$rentalExtras,
+                title: 'SDK Demo Timed Rental',
+                dueAt: $start->modify('+2 hours')->format(\DateTimeInterface::ATOM),
+            ));
+            $rentalUuid = $result->uuid;
+            pf('Rentals', 'Created rental %s with tags + notify; skipped objects: [%s]', $rentalUuid, implode(', ', $result->skippedObjectUuids));
+        } catch (ApiException $e) {
+            if (!isUnsupported($e)) {
+                throw $e;
+            }
+            pf('Rentals', 'Rental tags and notify are not served by this instance; skipping');
+            $rentalExtras = [];
+            $rentalUuid = $client->rentals->create(new CreateRentalCaseRequest(
+                ...$rentalArgs,
+                title: 'SDK Demo Timed Rental',
+                dueAt: $start->modify('+2 hours')->format(\DateTimeInterface::ATOM),
+            ));
+        }
     } catch (ApiException $e) {
         if (!$e->isFeatureInactive()) {
             throw $e;
@@ -438,15 +611,19 @@ try {
     if ($rentalUuid !== null) {
         try {
             $rental = $client->rentals->get($rentalUuid);
-            pf('Rentals', 'Created timed rental — issue_at=%s, due_at=%s', $rental->issueAt, $rental->dueAt);
+            pf('Rentals', 'Created timed rental — issue_at=%s, due_at=%s, tags=[%s], notify=%s', $rental->issueAt, $rental->dueAt, implode(', ', $rental->tags), $rental->notify ? 'yes' : 'no');
+            if ($rentalExtras !== []) {
+                $rentalExtras = ['tags' => ['sdk-demo', 'updated'], 'notify' => false];
+            }
             // PUT replaces the full state, so resend every field.
             $client->rentals->update($rentalUuid, new UpdateRentalCaseRequest(
                 ...$rentalArgs,
+                ...$rentalExtras,
                 title: 'SDK Demo Timed Rental updated',
                 dueAt: $start->modify('+3 hours')->format(\DateTimeInterface::ATOM),
             ));
             $rental = $client->rentals->get($rentalUuid);
-            pf('Rentals', 'Updated timed rental — due_at=%s', $rental->dueAt);
+            pf('Rentals', 'Updated timed rental — due_at=%s, tags=[%s], notify=%s', $rental->dueAt, implode(', ', $rental->tags), $rental->notify ? 'yes' : 'no');
         } finally {
             $client->rentals->delete($rentalUuid);
             pf('Rentals', 'Deleted rental %s', $rentalUuid);
@@ -454,6 +631,20 @@ try {
     }
 } finally {
     $client->objects->delete($rentalObjUuid);
+}
+
+// ── Field definitions ────────────────────────────────────────────────────────
+
+section('Fields', 'Reading object field definitions…');
+
+$defs = $client->fieldDefinitions->list(AssetTrackingTemplate::Asset);
+$meta = array_filter($defs, fn($d) => $d->isMetaField);
+$category = array_filter($defs, fn($d) => $d->fieldType->name === FieldTypeName::Category);
+$multi = array_filter($defs, fn($d) => $d->fieldType->name === FieldTypeName::MultiSelect);
+pf('Fields', '%d field(s): %d meta, %d CATEGORY, %d MULTI_SELECT', count($defs), count($meta), count($category), count($multi));
+foreach ($multi as $d) {
+    $defaults = $d->defaultValueStrings();
+    pf('Fields', '  %s defaults: [%s]', $d->fieldKey, $defaults === null ? '' : implode(', ', $defaults));
 }
 
 // ── Auth cleanup ─────────────────────────────────────────────────────────────
