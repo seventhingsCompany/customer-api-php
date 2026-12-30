@@ -14,6 +14,7 @@ readonly class TaskResponse
      * @param TimeInterval[] $reminders
      * @param AttachmentFile[] $attachments
      * @param string[] $tags free-form labels
+     * @param string $slug human-readable task number, e.g. TASK-132 (read-only)
      */
     public function __construct(
         public string $uuid,
@@ -30,6 +31,7 @@ readonly class TaskResponse
         public ?string $createdAt,
         public ?string $updatedAt,
         public array $tags = [],
+        public string $slug = '',
     ) {}
 
     public static function fromArray(array $data): self
@@ -49,6 +51,7 @@ readonly class TaskResponse
             createdAt: $data['created_at'] ?? null,
             updatedAt: $data['updated_at'] ?? null,
             tags: $data['tags'] ?? [],
+            slug: $data['slug'] ?? '',
         );
     }
 }

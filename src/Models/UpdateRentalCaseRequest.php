@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Seventhings\Models;
 
+use Seventhings\Models\Enums\RentalCaseStatus;
+
 /**
  * Complete replacement body for updating a rental case (PUT). Send the full
  * state, not a partial patch: omitted values may be cleared. Leave the kind
@@ -18,6 +20,10 @@ readonly class UpdateRentalCaseRequest
      *     omitted when null (the stored tags are kept), an empty array
      *     removes them all
      * @param bool|null $notify whether notifications are sent; omitted when null
+     * @param RentalCaseStatus|null $status moves the case to another status;
+     *     omitted when null (the stored status is kept). The server allows only
+     *     certain transitions, e.g. borrowed after confirmed, and answers
+     *     others with 400
      */
     public function __construct(
         public string $title,
@@ -35,6 +41,7 @@ readonly class UpdateRentalCaseRequest
         public ?string $dueAt = null,
         public ?array $tags = null,
         public ?bool $notify = null,
+        public ?RentalCaseStatus $status = null,
     ) {}
 
     public function toArray(): array
@@ -76,6 +83,10 @@ readonly class UpdateRentalCaseRequest
 
         if ($this->notify !== null) {
             $data['notify'] = $this->notify;
+        }
+
+        if ($this->status !== null) {
+            $data['status'] = $this->status->value;
         }
 
         return $data;

@@ -1,0 +1,263 @@
+{
+  "schemas": {
+    "AccessAndRefreshTokenResponse": [
+      "src/Models/TokenResponse.php"
+    ],
+    "AuthLoginOrRefreshTokenFormData": [
+      "src/Auth/AuthService.php"
+    ],
+    "AuthLoginRequest": [
+      "src/Auth/AuthService.php"
+    ],
+    "CatalogItem": [
+      "src/Models/CatalogItem.php"
+    ],
+    "CreateCatalogItem": [
+      "src/CatalogItems/CatalogItemsService.php"
+    ],
+    "CreateFile": [
+      "src/Files/FilesService.php"
+    ],
+    "CreatePerson": [
+      "src/Persons/PersonsService.php"
+    ],
+    "CreateRentalCase": [
+      "src/Models/UpdateRentalCaseRequest.php"
+    ],
+    "CreateReport": [
+      "src/Models/CreateReportRequest.php"
+    ],
+    "CreateTask": [
+      "src/Models/CreateTaskRequest.php"
+    ],
+    "FieldDefinition": [
+      "src/Models/FieldDefinition.php"
+    ],
+    "FieldDefinitionTemplate": [
+      "src/Models/CreateFieldDefinition.php"
+    ],
+    "File": [
+      "src/Models/FileResponse.php"
+    ],
+    "FilterObject": [
+      "src/Models/FilterObject.php"
+    ],
+    "LocationHistoryEntry": [
+      "src/Models/LocationHistoryEntry.php"
+    ],
+    "ObjectComment": [
+      "src/Models/ObjectComment.php"
+    ],
+    "ObjectCommentInput": [
+      "src/Models/ObjectCommentInput.php"
+    ],
+    "PersonHistoryEntry": [
+      "src/Models/PersonHistoryEntry.php"
+    ],
+    "RefreshTokenRequest": [
+      "src/Auth/AuthService.php"
+    ],
+    "RentalCase": [
+      "src/Models/RentalCaseResponse.php"
+    ],
+    "RentalCaseAttachmentFile": [
+      "src/Models/AttachmentFile.php"
+    ],
+    "RentalCaseHistoryEntry": [
+      "src/Models/RentalCaseHistoryEntry.php"
+    ],
+    "RentalCaseReference": [
+      "src/Models/RentalCaseReference.php"
+    ],
+    "ReportTemplate": [
+      "src/Models/ReportTemplate.php"
+    ],
+    "RoomHistoryEntry": [
+      "src/Models/RoomHistoryEntry.php"
+    ],
+    "SSOAuthCodeTokenRequest": [
+      "src/Auth/AuthService.php"
+    ],
+    "Task": [
+      "src/Models/TaskResponse.php"
+    ],
+    "TaskAttachmentFile": [
+      "src/Models/AttachmentFile.php"
+    ],
+    "TaskHistoryEntry": [
+      "src/Models/TaskHistoryEntry.php"
+    ],
+    "TaskReference": [
+      "src/Models/TaskReference.php"
+    ],
+    "TaskReference@input": [
+      "src/Models/TaskReferenceInput.php"
+    ],
+    "TaskTimeInterval": [
+      "src/Models/TimeInterval.php"
+    ],
+    "UpdateTask": [
+      "src/Models/UpdateTaskRequest.php"
+    ],
+    "User": [
+      "src/Models/UserResponse.php"
+    ]
+  },
+  "enums": {
+    "AssetTrackingTemplate": [
+      "src/Models/Enums/AssetTrackingTemplate.php"
+    ],
+    "AuthLoginOrRefreshTokenFormData.grant_type": [
+      "src/Auth/AuthService.php"
+    ],
+    "AuthLoginRequest.grant_type": [
+      "src/Auth/AuthService.php"
+    ],
+    "CreateRentalCase.status": [
+      "src/Models/Enums/RentalCaseStatus.php"
+    ],
+    "FieldType.name": [
+      "src/Models/Enums/FieldTypeName.php"
+    ],
+    "RefreshTokenRequest.grant_type": [
+      "src/Auth/AuthService.php"
+    ],
+    "RentalCase.status": [
+      "src/Models/Enums/RentalCaseStatus.php"
+    ],
+    "RentalCaseReferenceType": [
+      "src/Models/Enums/RentalCaseReferenceType.php"
+    ],
+    "SSOAppTarget": [
+      "src/Models/Enums/SSOAppTarget.php"
+    ],
+    "SSOAuthCodeTokenRequest.grant_type": [
+      "src/Auth/AuthService.php"
+    ],
+    "SSOProviderName": [
+      "src/Models/Enums/SSOProviderName.php"
+    ],
+    "TaskReferenceStatus": [
+      "src/Models/Enums/TaskReferenceStatus.php"
+    ],
+    "TaskReferenceType": [
+      "src/Models/Enums/TaskReferenceType.php"
+    ],
+    "TaskStatus": [
+      "src/Models/Enums/TaskStatus.php"
+    ],
+    "TaskTimeInterval.unit": [
+      "src/Models/Enums/TimeIntervalUnit.php"
+    ],
+    "UserIsNotAllowedToLoginDetail.detail": [
+      "src/Models/Enums/LoginDeniedReason.php"
+    ]
+  },
+  "allowed": {
+    "ObjectHistoryEntry": "returned as raw entries; the properties depend on the type",
+    "ObjectHistoryEntry.type": "returned as raw entries; the properties depend on the type",
+    "AuthLoginOrRefreshTokenFormData.grant_type.authorization_code": "authorization code login (PKCE) is not supported yet",
+    "AuthLoginOrRefreshTokenFormData.code": "authorization code login (PKCE) is not supported yet",
+    "AuthLoginOrRefreshTokenFormData.code_verifier": "authorization code login (PKCE) is not supported yet",
+    "AuthLoginOrRefreshTokenFormData.redirect_uri": "authorization code login (PKCE) is not supported yet",
+    "UpdateTask.uuid": "the server takes the UUID from the path",
+    "CreateLocation": "the server expects flat fields, not {fields: ...}",
+    "Location": "the server returns flat fields, not {uuid, fields}",
+    "TaskReference@input.name": "read-only",
+    "TaskReference@input.id": "read-only",
+    "TaskReference@input.may_open": "read-only",
+    "UserIsNotAllowedToLoginDetail": "the exception keeps the raw body; LoginDeniedReason lists the values"
+  },
+  "operations": [
+    "pingApi",
+    "postAuthToken",
+    "deleteAuthTokens",
+    "getAssetTrackingObjects",
+    "getAssetTrackingObjectsCount",
+    "postAssetTrackingObject",
+    "getAssetTrackingObject",
+    "patchAssetTrackingObject",
+    "finalkyDeleteAssetTrackingObject",
+    "getAssetTrackingObjectByBarcode",
+    "getAssetTrackingObjectHistory",
+    "getAssetTrackingObjectPagedHistory",
+    "getAssetTrackingObjectComments",
+    "postAssetTrackingObjectComment",
+    "deleteAssetTrackingObjectComment",
+    "putAssetTrackingObjectCommentResolution",
+    "deleteAssetTrackingObjectCommentResolution",
+    "archiveAssetTrackingObject",
+    "unarchiveAssetTrackingObject",
+    "addFileToObjectsFieldDefinition",
+    "removeFileFromObjectsFieldDefinition",
+    "getAssetTrackingRooms",
+    "getAssetTrackingRoomsCount",
+    "postAssetTrackingRoom",
+    "getAssetTrackingRoom",
+    "putAssetTrackingRoom",
+    "deleteAssetTrackingRoom",
+    "getAssetTrackingRoomHistory",
+    "getAssetTrackingLocations",
+    "getAssetTrackingLocationsCount",
+    "postAssetTrackingLocation",
+    "getAssetTrackingLocation",
+    "putAssetTrackingLocation",
+    "deleteAssetTrackingLocation",
+    "getAssetTrackingLocationHistory",
+    "getUserList",
+    "getUserListWithFilters",
+    "getUserDetail",
+    "getUserDetailById",
+    "listReportTemplates",
+    "createReport",
+    "getPersonList",
+    "createAssetTrackingPerson",
+    "getPersonDetail",
+    "putAssetTrackingPerson",
+    "deleteAssetTrackingPerson",
+    "getAssetTrackingPersonHistory",
+    "getAssetTrackingPersonsCount",
+    "getPersonDetailById",
+    "createUserFromAssetTrackingPerson",
+    "getAssetTrackingCatalogItems",
+    "createAssetTrackingCatalogItem",
+    "getAssetTrackingCatalogItem",
+    "putAssetTrackingCatalogItem",
+    "deleteAssetTrackingCatalogItem",
+    "getTasks",
+    "getTaskList",
+    "createTask",
+    "getTask",
+    "updateTask",
+    "deleteTask",
+    "updateTaskStatus",
+    "getTaskHistory",
+    "getRentalCases",
+    "createRentalCase",
+    "getRentalCase",
+    "updateRentalCase",
+    "deleteRentalCase",
+    "getRentalCaseHistory",
+    "getCategories",
+    "getAssetTrackingFieldDefinitions",
+    "postAssetTrackingFieldDefinition",
+    "getAssetTrackingFieldDefinition",
+    "putAssetTrackingFieldDefinition",
+    "getFiles",
+    "postFiles",
+    "getFile",
+    "getFileData",
+    "getFileThumbnail",
+    "postAssetTrackingObjectSuggestChubCategory",
+    "postAssetTrackingObjectSuggestChubPrice",
+    "postAssetTrackingObjectChubAdd",
+    "getItemsFromCircularityHub",
+    "getOneItemFromCircularityHub",
+    "deleteOneItemFromCircularityHub",
+    "updateOneItemFromCircularityHub",
+    "getOrdersFromCircularityHub",
+    "createOrderOfItemsForCircularityHub",
+    "getOneOrderFromCircularityHub",
+    "updateOneOrderFromCircularityHub"
+  ]
+}

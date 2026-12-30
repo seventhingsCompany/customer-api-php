@@ -66,7 +66,7 @@ final class UsersService
         $perPage = $options?->perPage ?? Helpers::DEFAULT_PAGE_SIZE;
 
         for ($page = 1; ; $page++) {
-            $items = $this->list(new UserListOptions(
+            $items = $this->listPaged(new UserListOptions(
                 page: $page,
                 perPage: $perPage,
                 sortBy: $options?->sortBy,

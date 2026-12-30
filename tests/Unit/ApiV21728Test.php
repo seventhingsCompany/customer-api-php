@@ -19,8 +19,11 @@ use Seventhings\Models\CreateRentalCaseRequest;
 use Seventhings\Models\CreateTaskRequest;
 use Seventhings\Models\Enums\FieldTypeName;
 use Seventhings\Models\Enums\RentalCaseReferenceType;
+use Seventhings\Models\Enums\RentalCaseStatus;
 use Seventhings\Models\Enums\RenterType;
 use Seventhings\Models\Enums\SortDirection;
+use Seventhings\Models\Enums\TaskReferenceStatus;
+use Seventhings\Models\Enums\TaskReferenceType;
 use Seventhings\Models\Enums\UserSortBy;
 use Seventhings\Models\Enums\UserSortOrder;
 use Seventhings\Models\FieldDefinition;
@@ -35,6 +38,7 @@ use Seventhings\Models\RentalCaseReferenceInput;
 use Seventhings\Models\RentalCaseRenter;
 use Seventhings\Models\RentalCaseResponse;
 use Seventhings\Models\TaskReference;
+use Seventhings\Models\TaskReferenceInput;
 use Seventhings\Models\TaskResponse;
 use Seventhings\Models\UpdateRentalCaseRequest;
 use Seventhings\Models\UpdateTaskRequest;
@@ -76,7 +80,7 @@ final class ApiV21728Test extends TestCase
         return $extra + [
             'uuid' => 't1', 'title' => 'Fix', 'status' => 'open', 'deadline' => null,
             'assignees' => [], 'author' => 'a', 'references' => [], 'reminders' => [],
-            'recurring_schedule' => null, 'comment' => null, 'attachments' => [],
+            'recurring_schedule' => null, 'comment' => '', 'references' => [], 'attachments' => [],
             'created_at' => '2026-12-01T10:00:00+00:00', 'updated_at' => null,
         ];
     }
@@ -631,6 +635,28 @@ final class ApiV21728Test extends TestCase
         $mixed = FieldDefinition::fromArray($base + ['field_type' => ['name' => 'TEXT'], 'default_value' => ['a', 1]]);
         $this->assertNull($mixed->defaultValueStrings());
         $this->assertSame([], FieldDefinition::fromArray($base + ['field_type' => ['name' => 'TEXT'], 'default_value' => []])->defaultValueStrings());
+    }
+
+    #[Test]
+    public function rentalUpdateSendsStatusOnlyWhenSet(): void
+    {
+        $args = [
+            'title' => 'x', 'renter' => new RentalCaseRenter(RenterType::Plain, 'Bob'),
+            'comment' => '', 'references' => [], 'attachments' => [],             'issueDate' => '2026-01-01', 'dueDate' => '2026-01-02', 'responsibleUserUuid' => 'u',
+        ];
+
+        $this->assertArrayNotHasKey('status', (new UpdateRentalCaseRequest(...$args))->toArray());
+        $this->assertSame('borrowed', (new UpdateRentalCaseRequest(...$args, status: RentalCaseStatus::Borrowed))->toArray()['status']);
+    }
+
+    #[Test]
+    public function taskReferenceStatusAndSlug(): void
+    {
+        $this->assertSame(['type' => 'asset', 'uuid' => 'o'], (new TaskReferenceInput(TaskReferenceType::Asset, 'o'))->toArray());
+        $this->assertSame('done', (new TaskReferenceInput(TaskReferenceType::Asset, 'o', TaskReferenceStatus::Done))->toArray()['status']);
+
+        $task = TaskResponse::fromArray(['uuid' => 't', 'title' => 'T', 'status' => 'open', 'author' => 'u', 'slug' => 'TASK-1']);
+        $this->assertSame('TASK-1', $task->slug);
     }
 }
 
