@@ -395,6 +395,11 @@ $client->rentals->update($uuid, new UpdateRentalCaseRequest(/* same fields as cr
 $client->rentals->delete($uuid);
 ```
 
+`status` in `UpdateRentalCaseRequest` moves the case to another status; leave it
+unset to keep the stored one. The server allows only certain transitions
+(confirmed after requested, borrowed after confirmed, completed after borrowed,
+rejected after requested or confirmed) and answers others with 400.
+
 `create()` returns only the UUID. The API may skip objects that are not
 reservable; use `createWithResult()` to learn which ones (the list is never
 null, and is empty when the response has no body):
@@ -708,6 +713,20 @@ export SEVENTHINGS_PASSWORD=your-password
 export SEVENTHINGS_CLIENT_ID=your-client-id
 composer test:integration
 ```
+
+### API contract check
+
+`contract/check.py` compares the SDK with the API description stored in
+`contract/api.json`; `contract/map.json` says where each schema lives and which
+deviations are intended. It needs only Python 3.
+
+```sh
+python3 contract/check.py            # SDK against the stored description
+python3 contract/check.py --live     # stored description against the published API
+python3 contract/check.py --update   # take over the published description
+```
+
+CI runs the first check on every pull request and the second one weekly.
 
 ## License
 

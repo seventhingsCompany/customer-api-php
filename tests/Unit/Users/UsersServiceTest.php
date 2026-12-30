@@ -135,6 +135,7 @@ final class UsersServiceTest extends TestCase
         $users = iterator_to_array($service->all(new UserListOptions(perPage: 2)));
 
         $this->assertSame([0, 1, 2], array_keys($users));
+        $this->assertStringEndsWith('/user-list', $this->history[0]['request']->getUri()->getPath());
         $this->assertSame(['u1', 'u2', 'u3'], array_map(fn($u) => $u->uuid, $users));
     }
 }
